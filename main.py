@@ -198,7 +198,7 @@ def listar_produtos(nome: Optional[str] = None, preco_max: Optional[float] = Non
     """
     params = []
     if nome:
-        sql += " AND p.nome LIKE %s"
+        sql += " AND p.Descricao LIKE %s"
         params.append(f"%{nome}%")
     if preco_max is not None:
         sql += " AND p.preco <= %s"
@@ -258,7 +258,7 @@ def listar_vendas(cliente_id: Optional[int] = None):
     db = get_db()
     cursor = db.cursor(dictionary=True)
     sql = """
-        SELECT v.id, v.quantidade, v.valor AS valor_total,
+        SELECT v.id, v.idCliente, v.idProduto, v.quantidade, v.valor AS valor_total,
                c.Nome AS cliente_nome, p.Codigo AS produto_nome
         FROM tdVendas v
         INNER JOIN tdClientes c ON v.idCliente = c.id

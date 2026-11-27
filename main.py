@@ -74,7 +74,12 @@ class Venda(BaseModel):
 def listar_clientes(nome: Optional[str] = None, email: Optional[str] = None):
     db = get_db()
     cursor = db.cursor(dictionary=True)
-    sql = "SELECT * FROM TdClientes WHERE 1=1"
+    sql = """
+        SELECT id, Documento, Nome AS nome, Telefone AS telefone,
+               Email AS email, Endereco, Estado
+        FROM TdClientes
+        WHERE 1=1
+    """
     params = []
     if nome:
         sql += " AND nome LIKE %s"
@@ -136,7 +141,12 @@ def deletar_cliente(id: int):
 def listar_fornecedores(nome: Optional[str] = None):
     db = get_db()
     cursor = db.cursor(dictionary=True)
-    sql = "SELECT * FROM tdFornecedores WHERE 1=1"
+    sql = """
+        SELECT Id AS id, Documento, Nome AS nome, Email AS email,
+               Telefone AS telefone, Endereco, Estado
+        FROM tdFornecedores
+        WHERE 1=1
+    """
     params = []
     if nome:
         sql += " AND nome LIKE %s"
@@ -197,16 +207,18 @@ def listar_produtos(nome: Optional[str] = None, preco_max: Optional[float] = Non
     db = get_db()
     cursor = db.cursor(dictionary=True)
     sql = """
-        SELECT p.*, p.Descricao AS nome, p.IdFornecedor AS fornecedor_id,
-               f.Nome AS fornecedor_nome
+        SELECT p.Id AS id, p.Codigo, p.Descricao, p.Nome,
+               COALESCE(NULLIF(p.Nome, ''), p.Descricao) AS nome,
+               p.Estoque AS estoque, p.preco,
+               p.IdFornecedor AS fornecedor_id, f.Nome AS fornecedor_nome
         FROM tdProdutos p
         LEFT JOIN tdFornecedores f ON p.IdFornecedor = f.id
         WHERE 1=1
     """
     params = []
     if nome:
-        sql += " AND p.Descricao LIKE %s"
-        params.append(f"%{nome}%")
+        sql += " AND (p.Nome LIKE %s OR p.Descricao LIKE %s)"
+        params.extend((f"%{nome}%", f"%{nome}%"))
     if preco_max is not None:
         sql += " AND p.preco <= %s"
         params.append(preco_max)
@@ -221,9 +233,10 @@ def criar_produto(produto: Produto):
     db = get_db()
     cursor = db.cursor()
     codigo = produto.Codigo or produto.Descricao or ""
+    nome = produto.Descricao or codigo
     cursor.execute(
-        "INSERT INTO tdProdutos (idFornecedor,codigo,Descricao,Estoque,preco) VALUES (%s, %s, %s, %s, %s)",
-        (produto.Idfornecedor, codigo, produto.Descricao or codigo, produto.Estoque, produto.preco),
+        "INSERT INTO tdProdutos (IdFornecedor,Codigo,Nome,Descricao,Estoque,preco) VALUES (%s, %s, %s, %s, %s, %s)",
+        (produto.Idfornecedor, codigo, nome, produto.Descricao, produto.Estoque, produto.preco),
     )
     db.commit()
     novo_id = cursor.lastrowid
@@ -235,11 +248,13 @@ def criar_produto(produto: Produto):
 def atualizar_produto(id: int, produto: Produto):
     db = get_db()  # use a mesma função de conexão que você já tem
     cursor = db.cursor()
+    codigo = produto.Codigo or produto.Descricao or ""
+    nome = produto.Descricao or codigo
     cursor.execute(
         """UPDATE tdProdutos
-           SET idFornecedor=%s, Codigo=%s, Descricao=%s,Estoque=%s, Preco=%s
+           SET IdFornecedor=%s, Codigo=%s, Nome=%s, Descricao=%s, Estoque=%s, Preco=%s
            WHERE id=%s""",
-        (produto.Idfornecedor, produto.Codigo, produto.Descricao, produto.Estoque, produto.preco, id))
+        (produto.Idfornecedor, codigo, nome, produto.Descricao, produto.Estoque, produto.preco, id))
     db.commit()
     if cursor.rowcount == 0:
         cursor.close()
@@ -265,8 +280,10 @@ def listar_vendas(cliente_id: Optional[int] = None):
     db = get_db()
     cursor = db.cursor(dictionary=True)
     sql = """
-        SELECT v.id, v.idCliente, v.idProduto, v.quantidade, v.valor AS valor_total,
-               c.Nome AS cliente_nome, p.Codigo AS produto_nome
+        SELECT v.Id AS id, v.idCliente, v.idProduto,
+               v.Quantidade AS quantidade, v.Valor AS valor_total,
+               c.Nome AS cliente_nome,
+               COALESCE(NULLIF(p.Nome, ''), p.Descricao, p.Codigo) AS produto_nome
         FROM tdVendas v
         INNER JOIN TdClientes c ON v.idCliente = c.id
         INNER JOIN tdProdutos p ON v.idProduto = p.id

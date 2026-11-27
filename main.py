@@ -1,0 +1,318 @@
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import AliasChoices, BaseModel, Field
+from typing import Optional
+import mysql.connector
+from pathlib import Path
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+app = FastAPI(title="API NucleoDeDados")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/", include_in_schema=False)
+def pagina_inicial():
+    return FileResponse(Path(__file__).with_name("index.html"))
+
+def get_db():
+    return mysql.connector.connect(
+        host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "3306")),
+        database=os.getenv("DB_NAME", "NucleoDeDados"),
+        user=os.getenv("DB_USER", "root"),
+        password=os.getenv("DB_PASSWORD", ""),
+    )
+
+class Cliente(BaseModel):
+    nome: str
+    Documento: Optional[str] = Field(default=None, validation_alias=AliasChoices("Documento", "documento"))
+    Telefone: Optional[str] = Field(default=None, validation_alias=AliasChoices("Telefone", "telefone"))
+    email: Optional[str] = Field(default=None, validation_alias=AliasChoices("email", "Email"))
+    Endereco: Optional[str] = Field(default=None, validation_alias=AliasChoices("Endereco", "endereco"))
+    Estado: Optional[str] = Field(default=None, validation_alias=AliasChoices("Estado", "estado"))
+
+class Fornecedor(BaseModel):
+    nome: str
+    Documento: Optional[str] = Field(default=None, validation_alias=AliasChoices("Documento", "documento", "cnpj"))
+    Telefone: Optional[str] = Field(default=None, validation_alias=AliasChoices("Telefone", "telefone"))
+    email: Optional[str] = Field(default=None, validation_alias=AliasChoices("email", "Email"))
+    Endereco: Optional[str] = Field(default=None, validation_alias=AliasChoices("Endereco", "endereco"))
+    Estado: Optional[str] = Field(default=None, validation_alias=AliasChoices("Estado", "estado"))
+
+class Produto(BaseModel):
+    Idfornecedor: int = Field(validation_alias=AliasChoices("Idfornecedor", "idfornecedor", "fornecedor_id"))
+    Codigo: Optional[str] = Field(default=None, validation_alias=AliasChoices("Codigo", "codigo"))
+    Descricao: Optional[str] = Field(default=None, validation_alias=AliasChoices("Descricao", "descricao", "nome"))
+    Estoque: int = Field(validation_alias=AliasChoices("Estoque", "estoque"))
+    preco: float = Field(validation_alias=AliasChoices("preco", "Preco"))
+
+class Venda(BaseModel):
+    idCliente: int = Field(validation_alias=AliasChoices("idCliente", "cliente_id"))
+    idProduto: int = Field(validation_alias=AliasChoices("idProduto", "produto_id"))
+    Quantidade: int = Field(validation_alias=AliasChoices("Quantidade", "quantidade"))
+    valor: float = Field(validation_alias=AliasChoices("valor", "valor_total"))
+
+# --- CLIENTES ---
+@app.get("/clientes")
+def listar_clientes(nome: Optional[str] = None, email: Optional[str] = None):
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    sql = "SELECT * FROM tdClientes WHERE 1=1"
+    params = []
+    if nome:
+        sql += " AND nome LIKE %s"
+        params.append(f"%{nome}%")
+    if email:
+        sql += " AND email LIKE %s"
+        params.append(f"%{email}%")
+    cursor.execute(sql, tuple(params))
+    dados = cursor.fetchall()
+    cursor.close()
+    db.close()
+    return dados
+
+@app.post("/clientes")
+def criar_cliente(cliente: Cliente):
+    db = get_db()
+    cursor = db.cursor()
+    cursor.execute(
+        "INSERT INTO tdClientes (Documento,nome,Telefone,Email,Endereco,Estado) VALUES (%s, %s, %s, %s, %s, %s)",
+        (cliente.Documento, cliente.nome, cliente.Telefone, cliente.email, cliente.Endereco, cliente.Estado),
+    )
+    db.commit()
+    novo_id = cursor.lastrowid
+    cursor.close()
+    db.close()
+    return {"id": novo_id, **cliente.model_dump()}
+
+@app.put("/clientes/{id}")
+def atualizar_cliente(id: int, cliente: Cliente):
+    db = get_db()  # use a mesma função de conexão que você já tem
+    cursor = db.cursor()
+    cursor.execute(
+        """UPDATE tdClientes
+           SET Documento=%s, nome=%s, Telefone=%s, Email=%s, Endereco=%s, Estado=%s
+           WHERE id=%s""",
+        (cliente.Documento, cliente.nome, cliente.Telefone,
+         cliente.email, cliente.Endereco, cliente.Estado, id))
+    db.commit()
+    if cursor.rowcount == 0:
+        cursor.close()
+        db.close()
+        return {"mensagem": "Cliente não encontrado"}
+    cursor.close()
+    db.close()
+    return {"id": id, **cliente.model_dump()}
+
+@app.delete("/clientes/{id}")
+def deletar_cliente(id: int):
+    db = get_db()
+    cursor = db.cursor()
+    cursor.execute("DELETE FROM tdClientes WHERE id=%s", (id,))
+    db.commit()
+    cursor.close()
+    db.close()
+    return {"mensagem": "Cliente removido"}
+
+# --- FORNECEDORES ---
+@app.get("/fornecedores")
+def listar_fornecedores(nome: Optional[str] = None):
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    sql = "SELECT * FROM tdFornecedores WHERE 1=1"
+    params = []
+    if nome:
+        sql += " AND nome LIKE %s"
+        params.append(f"%{nome}%")
+    cursor.execute(sql, tuple(params))
+    dados = cursor.fetchall()
+    cursor.close()
+    db.close()
+    return dados
+
+@app.post("/fornecedores")
+def criar_fornecedor(fornecedor: Fornecedor):
+    db = get_db()
+    cursor = db.cursor()
+    cursor.execute(
+        "INSERT INTO tdFornecedores (Documento,nome,Telefone,Email,Endereco,Estado) VALUES (%s, %s, %s, %s, %s, %s)",
+        (fornecedor.Documento, fornecedor.nome, fornecedor.Telefone, fornecedor.email, fornecedor.Endereco, fornecedor.Estado),
+    )
+    db.commit()
+    novo_id = cursor.lastrowid
+    cursor.close()
+    db.close()
+    return {"id": novo_id, **fornecedor.model_dump()}
+
+@app.put("/fornecedores/{id}")
+def atualizar_fornecedor(id: int, fornecedor: Fornecedor):
+    db = get_db()  # use a mesma função de conexão que você já tem
+    cursor = db.cursor()
+    cursor.execute(
+        """UPDATE tdFornecedores
+           SET Documento=%s, nome=%s, Telefone=%s, Email=%s, Endereco=%s, Estado=%s
+           WHERE id=%s""",
+        (fornecedor.Documento, fornecedor.nome, fornecedor.Telefone,
+         fornecedor.email, fornecedor.Endereco, fornecedor.Estado, id)
+    )
+    db.commit()
+    if cursor.rowcount == 0:
+        cursor.close()
+        db.close()
+        return {"mensagem": "Fornecedor não encontrado"}
+    cursor.close()
+    db.close()
+    return {"id": id, **fornecedor.model_dump()}
+
+@app.delete("/fornecedores/{id}")
+def deletar_fornecedor(id: int):
+    db = get_db()
+    cursor = db.cursor()
+    cursor.execute("DELETE FROM tdFornecedores WHERE id=%s", (id,))
+    db.commit()
+    cursor.close()
+    db.close()
+    return {"mensagem": "Fornecedor removido"}
+
+# --- PRODUTOS ---
+@app.get("/produtos")
+def listar_produtos(nome: Optional[str] = None, preco_max: Optional[float] = None):
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    sql = """
+        SELECT p.*, p.Descricao AS nome, p.IdFornecedor AS fornecedor_id,
+               f.Nome AS fornecedor_nome
+        FROM Tdprodutos p
+        LEFT JOIN tdFornecedores f ON p.IdFornecedor = f.id
+        WHERE 1=1
+    """
+    params = []
+    if nome:
+        sql += " AND p.nome LIKE %s"
+        params.append(f"%{nome}%")
+    if preco_max is not None:
+        sql += " AND p.preco <= %s"
+        params.append(preco_max)
+    cursor.execute(sql, tuple(params))
+    dados = cursor.fetchall()
+    cursor.close()
+    db.close()
+    return dados
+
+@app.post("/produtos")
+def criar_produto(produto: Produto):
+    db = get_db()
+    cursor = db.cursor()
+    codigo = produto.Codigo or produto.Descricao or ""
+    cursor.execute(
+        "INSERT INTO Tdprodutos (idFornecedor,codigo,Descricao,Estoque,preco) VALUES (%s, %s, %s, %s, %s)",
+        (produto.Idfornecedor, codigo, produto.Descricao or codigo, produto.Estoque, produto.preco),
+    )
+    db.commit()
+    novo_id = cursor.lastrowid
+    cursor.close()
+    db.close()
+    return {"id": novo_id, **produto.model_dump()}
+
+@app.put("/produtos/{id}")
+def atualizar_produto(id: int, produto: Produto):
+    db = get_db()  # use a mesma função de conexão que você já tem
+    cursor = db.cursor()
+    cursor.execute(
+        """UPDATE Tdprodutos
+           SET idFornecedor=%s, Codigo=%s, Descricao=%s,Estoque=%s, Preco=%s
+           WHERE id=%s""",
+        (produto.Idfornecedor, produto.Codigo, produto.Descricao, produto.Estoque, produto.preco, id))
+    db.commit()
+    if cursor.rowcount == 0:
+        cursor.close()
+        db.close()
+        return {"mensagem": "Produto não encontrado"}
+    cursor.close()
+    db.close()
+    return {"id": id, **produto.model_dump()}
+
+@app.delete("/produtos/{id}")
+def deletar_produto(id: int):
+    db = get_db()
+    cursor = db.cursor()
+    cursor.execute("DELETE FROM Tdprodutos WHERE id=%s", (id,))
+    db.commit()
+    cursor.close()
+    db.close()
+    return {"mensagem": "Produto removido"}
+
+# --- VENDAS ---
+@app.get("/vendas")
+def listar_vendas(cliente_id: Optional[int] = None):
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    sql = """
+        SELECT v.id, v.quantidade, v.valor AS valor_total,
+               c.Nome AS cliente_nome, p.Codigo AS produto_nome
+        FROM tdVendas v
+        INNER JOIN tdClientes c ON v.idCliente = c.id
+        INNER JOIN Tdprodutos p ON v.idProduto = p.id
+        WHERE 1=1
+    """
+    params = []
+    if cliente_id:
+        sql += " AND v.idCliente = %s"
+        params.append(cliente_id)
+    cursor.execute(sql, tuple(params))
+    dados = cursor.fetchall()
+    cursor.close()
+    db.close()
+    return dados
+
+@app.post("/vendas")
+def registrar_venda(venda: Venda):
+    db = get_db()
+    cursor = db.cursor()
+    cursor.execute(
+        "INSERT INTO tdVendas (idCliente, idProduto, quantidade, valor) VALUES (%s, %s, %s, %s)",
+        (venda.idCliente, venda.idProduto, venda.Quantidade, venda.valor),
+    )
+    db.commit()
+    novo_id = cursor.lastrowid
+    cursor.close()
+    db.close()
+    return {"id": novo_id, **venda.model_dump()}
+
+@app.put("/vendas/{id}")
+def atualizar_venda(id: int, venda: Venda):
+    db = get_db()  # use a mesma função de conexão que você já tem
+    cursor = db.cursor()
+    cursor.execute(
+        """UPDATE tdVendas
+           SET idCliente=%s, idProduto=%s, quantidade=%s, valor=%s
+           WHERE id=%s""",
+        (venda.idCliente, venda.idProduto, venda.quantidade, venda.valor, id))
+    db.commit()
+    if cursor.rowcount == 0:
+        cursor.close()
+        db.close()
+        return {"mensagem": "Venda não encontrada"}
+    cursor.close()
+    db.close()
+    return {"id": id, **venda.model_dump()}
+
+@app.delete("/vendas/{id}")
+def deletar_venda(id: int):
+    db = get_db()
+    cursor = db.cursor()
+    cursor.execute("DELETE FROM tdVendas WHERE id=%s", (id,))
+    db.commit()
+    cursor.close()
+    db.close()
+    return {"mensagem": "Venda cancelada"}

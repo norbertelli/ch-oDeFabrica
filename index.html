@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Núcleo de Dados - Gestão Web</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f4f6f9; color: #333; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { padding: 10px 20px; border: none; background: #ddd; cursor: pointer; font-weight: bold; border-radius: 5px; }
+        .tab-btn.active { background: #0066cc; color: white; }
+        .panel { display: none; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .panel.active { display: block; }
+        .box { background: #f9f9f9; padding: 15px; border: 1px solid #e0e0e0; border-radius: 5px; margin-bottom: 20px; }
+        input, select { padding: 8px; margin-right: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 8px 15px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button.btn-filtro { background: #0066cc; }
+        button.btn-del { background: #dc3545; padding: 5px 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background: #0066cc; color: white; }
+    </style>
+</head>
+<body>
+    <h1>Sistema Web - NucleoDeDados</h1>
+    <div class="tabs">
+        <button class="tab-btn active" onclick="abrirAba('clientes', this)">Clientes</button>
+        <button class="tab-btn" onclick="abrirAba('fornecedores', this)">Fornecedores</button>
+        <button class="tab-btn" onclick="abrirAba('produtos', this)">Produtos</button>
+        <button class="tab-btn" onclick="abrirAba('vendas', this)">Vendas</button>
+    </div>
+
+    <div id="clientes" class="panel active">
+        <div class="box">
+            <h3>Novo Cliente</h3>
+            <input type="text" id="cli-nome" placeholder="Nome">
+            <input type="email" id="cli-email" placeholder="E-mail">
+            <input type="text" id="cli-tel" placeholder="Telefone">
+            <button onclick="salvarCliente()">Cadastrar</button>
+        </div>
+        <div class="box">
+            <h3>Filtrar Clientes</h3>
+            <input type="text" id="filtro-cli-nome" placeholder="Filtrar por nome...">
+            <input type="text" id="filtro-cli-email" placeholder="Filtrar por e-mail...">
+            <button class="btn-filtro" onclick="carregarClientes()">Buscar</button>
+        </div>
+        <table><thead><tr><th>ID</th><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Ação</th></tr></thead><tbody id="tabela-clientes"></tbody></table>
+    </div>
+
+    <div id="fornecedores" class="panel">
+        <div class="box">
+            <h3>Novo Fornecedor</h3>
+            <input type="text" id="forn-nome" placeholder="Razão Social">
+            <input type="text" id="forn-cnpj" placeholder="CNPJ">
+            <button onclick="salvarFornecedor()">Cadastrar</button>
+        </div>
+        <div class="box">
+            <h3>Filtrar Fornecedores</h3>
+            <input type="text" id="filtro-forn-nome" placeholder="Filtrar por nome...">
+            <button class="btn-filtro" onclick="carregarFornecedores()">Buscar</button>
+        </div>
+        <table><thead><tr><th>ID</th><th>Nome</th><th>CNPJ</th><th>Ação</th></tr></thead><tbody id="tabela-fornecedores"></tbody></table>
+    </div>
+
+    <div id="produtos" class="panel">
+        <div class="box">
+            <h3>Novo Produto</h3>
+            <input type="text" id="prod-nome" placeholder="Nome do Produto">
+            <input type="number" step="0.01" id="prod-preco" placeholder="Preço">
+            <input type="number" id="prod-estoque" placeholder="Estoque">
+            <select id="prod-fornecedor"></select>
+            <button onclick="salvarProduto()">Cadastrar</button>
+        </div>
+        <div class="box">
+            <h3>Filtrar Produtos</h3>
+            <input type="text" id="filtro-prod-nome" placeholder="Nome do produto...">
+            <input type="number" step="0.01" id="filtro-prod-preco" placeholder="Preço máximo...">
+            <button class="btn-filtro" onclick="carregarProdutos()">Buscar</button>
+        </div>
+        <table><thead><tr><th>ID</th><th>Produto</th><th>Preço</th><th>Estoque</th><th>Fornecedor (FK)</th><th>Ação</th></tr></thead><tbody id="tabela-produtos"></tbody></table>
+    </div>
+
+    <div id="vendas" class="panel">
+        <div class="box">
+            <h3>Registrar Venda</h3>
+            <select id="venda-cliente"></select>
+            <select id="venda-produto"></select>
+            <input type="number" id="venda-qtd" placeholder="Qtd" value="1">
+            <input type="number" step="0.01" id="venda-total" placeholder="Valor Total">
+            <button onclick="salvarVenda()">Registrar</button>
+        </div>
+        <div class="box">
+            <h3>Filtrar Vendas</h3>
+            <select id="filtro-venda-cliente"><option value="">Todos os Clientes</option></select>
+            <button class="btn-filtro" onclick="carregarVendas()">Buscar</button>
+        </div>
+        <table><thead><tr><th>ID</th><th>Cliente</th><th>Produto</th><th>Qtd</th><th>Total</th><th>Ação</th></tr></thead><tbody id="tabela-vendas"></tbody></table>
+    </div>
+
+    <script>
+        const API = window.location.origin;
+        function abrirAba(abaId, btn) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(abaId).classList.add('active');
+            btn.classList.add('active');
+        }
+        async function carregarClientes() {
+            const nome = document.getElementById('filtro-cli-nome').value;
+            const email = document.getElementById('filtro-cli-email').value;
+            const res = await fetch(`${API}/clientes?nome=${nome}&email=${email}`);
+            const dados = await res.json();
+            const tbody = document.getElementById('tabela-clientes');
+            const selVenda = document.getElementById('venda-cliente');
+            const selFiltro = document.getElementById('filtro-venda-cliente');
+            tbody.innerHTML = '';
+            selVenda.innerHTML = '<option value="">Selecione o Cliente</option>';
+            selFiltro.innerHTML = '<option value="">Todos os Clientes</option>';
+            dados.forEach(c => {
+                tbody.innerHTML += `<tr><td>${c.id}</td><td>${c.nome}</td><td>${c.email || ''}</td><td>${c.telefone || ''}</td><td><button class="btn-del" onclick="deletar('/clientes/${c.id}', carregarClientes)">Excluir</button></td></tr>`;
+                selVenda.innerHTML += `<option value="${c.id}">${c.nome}</option>`;
+                selFiltro.innerHTML += `<option value="${c.id}">${c.nome}</option>`;
+            });
+        }
+        async function salvarCliente() {
+            await fetch(`${API}/clientes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: document.getElementById('cli-nome').value, email: document.getElementById('cli-email').value, telefone: document.getElementById('cli-tel').value }) });
+            carregarClientes();
+        }
+        async function carregarFornecedores() {
+            const nome = document.getElementById('filtro-forn-nome').value;
+            const res = await fetch(`${API}/fornecedores?nome=${nome}`);
+            const dados = await res.json();
+            const tbody = document.getElementById('tabela-fornecedores');
+            const selProd = document.getElementById('prod-fornecedor');
+            tbody.innerHTML = '';
+            selProd.innerHTML = '<option value="">Selecione o Fornecedor</option>';
+            dados.forEach(f => {
+                tbody.innerHTML += `<tr><td>${f.id}</td><td>${f.nome}</td><td>${f.cnpj || f.Documento || ''}</td><td><button class="btn-del" onclick="deletar('/fornecedores/${f.id}', carregarFornecedores)">Excluir</button></td></tr>`;
+                selProd.innerHTML += `<option value="${f.id}">${f.nome}</option>`;
+            });
+        }
+        async function salvarFornecedor() {
+            await fetch(`${API}/fornecedores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: document.getElementById('forn-nome').value, cnpj: document.getElementById('forn-cnpj').value }) });
+            carregarFornecedores();
+        }
+        async function carregarProdutos() {
+            const nome = document.getElementById('filtro-prod-nome').value;
+            const preco = document.getElementById('filtro-prod-preco').value;
+            let url = `${API}/produtos?nome=${nome}`;
+            if (preco) url += `&preco_max=${preco}`;
+            const res = await fetch(url);
+            const dados = await res.json();
+            const tbody = document.getElementById('tabela-produtos');
+            const selVenda = document.getElementById('venda-produto');
+            tbody.innerHTML = '';
+            selVenda.innerHTML = '<option value="">Selecione o Produto</option>';
+            dados.forEach(p => {
+                tbody.innerHTML += `<tr><td>${p.id}</td><td>${p.nome}</td><td>R$ ${p.preco}</td><td>${p.estoque}</td><td>${p.fornecedor_nome || p.fornecedor_id}</td><td><button class="btn-del" onclick="deletar('/produtos/${p.id}', carregarProdutos)">Excluir</button></td></tr>`;
+                selVenda.innerHTML += `<option value="${p.id}">${p.nome} (R$ ${p.preco})</option>`;
+            });
+        }
+        async function salvarProduto() {
+            await fetch(`${API}/produtos`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nome: document.getElementById('prod-nome').value,
+                    preco: parseFloat(document.getElementById('prod-preco').value),
+                    estoque: parseInt(document.getElementById('prod-estoque').value),
+                    fornecedor_id: parseInt(document.getElementById('prod-fornecedor').value)
+                })
+            });
+            carregarProdutos();
+        }
+        async function carregarVendas() {
+            const clienteId = document.getElementById('filtro-venda-cliente').value;
+            let url = `${API}/vendas`;
+            if (clienteId) url += `?cliente_id=${clienteId}`;
+            const res = await fetch(url);
+            const dados = await res.json();
+            const tbody = document.getElementById('tabela-vendas');
+            tbody.innerHTML = '';
+            dados.forEach(v => {
+                tbody.innerHTML += `<tr><td>${v.id}</td><td>${v.cliente_nome}</td><td>${v.produto_nome}</td><td>${v.quantidade}</td><td>R$ ${v.valor_total}</td><td><button class="btn-del" onclick="deletar('/vendas/${v.id}', carregarVendas)">Excluir</button></td></tr>`;
+            });
+        }
+        async function salvarVenda() {
+            await fetch(`${API}/vendas`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    cliente_id: parseInt(document.getElementById('venda-cliente').value),
+                    produto_id: parseInt(document.getElementById('venda-produto').value),
+                    quantidade: parseInt(document.getElementById('venda-qtd').value),
+                    valor_total: parseFloat(document.getElementById('venda-total').value)
+                })
+            });
+            carregarVendas();
+        }
+        async function deletar(rota, callback) {
+            if (confirm("Deseja realmente excluir este registro?")) {
+                await fetch(`${API}${rota}`, { method: 'DELETE' });
+                callback();
+            }
+        }
+        carregarClientes();
+        carregarFornecedores();
+        carregarProdutos();
+        carregarVendas();
+    </script>
+</body>
+</html>

@@ -99,6 +99,10 @@
 
     <script>
         const API = window.location.origin;
+        const clientesCache = new Map();
+        const fornecedoresCache = new Map();
+        const produtosCache = new Map();
+        const vendasCache = new Map();
         function abrirAba(abaId, btn) {
             document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -117,7 +121,8 @@
             selVenda.innerHTML = '<option value="">Selecione o Cliente</option>';
             selFiltro.innerHTML = '<option value="">Todos os Clientes</option>';
             dados.forEach(c => {
-                tbody.innerHTML += `<tr><td>${c.id}</td><td>${c.nome}</td><td>${c.email || ''}</td><td>${c.telefone || c.Telefone || ''}</td><td><button class="btn-edit" onclick='editarCliente(${JSON.stringify(c)})'>Editar</button><button class="btn-del" onclick="deletar('/clientes/${c.id}', carregarClientes)">Excluir</button></td></tr>`;
+                clientesCache.set(c.id, c);
+                tbody.innerHTML += `<tr><td>${c.id}</td><td>${c.nome}</td><td>${c.email || ''}</td><td>${c.telefone || c.Telefone || ''}</td><td><button class="btn-edit" onclick="editarCliente(${c.id})">Editar</button><button class="btn-del" onclick="deletar('/clientes/${c.id}', carregarClientes)">Excluir</button></td></tr>`;
                 selVenda.innerHTML += `<option value="${c.id}">${c.nome}</option>`;
                 selFiltro.innerHTML += `<option value="${c.id}">${c.nome}</option>`;
             });
@@ -126,7 +131,9 @@
             await fetch(`${API}/clientes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: document.getElementById('cli-nome').value, email: document.getElementById('cli-email').value, telefone: document.getElementById('cli-tel').value }) });
             carregarClientes();
         }
-        async function editarCliente(cliente) {
+        async function editarCliente(id) {
+            const cliente = clientesCache.get(id);
+            if (!cliente) return;
             const nome = prompt("Nome:", cliente.nome);
             if (nome === null) return;
             const email = prompt("E-mail:", cliente.email || "") ?? "";
@@ -149,7 +156,8 @@
             tbody.innerHTML = '';
             selProd.innerHTML = '<option value="">Selecione o Fornecedor</option>';
             dados.forEach(f => {
-                tbody.innerHTML += `<tr><td>${f.id}</td><td>${f.nome}</td><td>${f.cnpj || f.Documento || ''}</td><td><button class="btn-edit" onclick='editarFornecedor(${JSON.stringify(f)})'>Editar</button><button class="btn-del" onclick="deletar('/fornecedores/${f.id}', carregarFornecedores)">Excluir</button></td></tr>`;
+                fornecedoresCache.set(f.id, f);
+                tbody.innerHTML += `<tr><td>${f.id}</td><td>${f.nome}</td><td>${f.cnpj || f.Documento || ''}</td><td><button class="btn-edit" onclick="editarFornecedor(${f.id})">Editar</button><button class="btn-del" onclick="deletar('/fornecedores/${f.id}', carregarFornecedores)">Excluir</button></td></tr>`;
                 selProd.innerHTML += `<option value="${f.id}">${f.nome}</option>`;
             });
         }
@@ -157,7 +165,9 @@
             await fetch(`${API}/fornecedores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: document.getElementById('forn-nome').value, cnpj: document.getElementById('forn-cnpj').value }) });
             carregarFornecedores();
         }
-        async function editarFornecedor(fornecedor) {
+        async function editarFornecedor(id) {
+            const fornecedor = fornecedoresCache.get(id);
+            if (!fornecedor) return;
             const nome = prompt("Razão Social:", fornecedor.nome);
             if (nome === null) return;
             const documento = prompt("CNPJ:", fornecedor.cnpj || fornecedor.Documento || "") ?? "";
@@ -182,7 +192,8 @@
             tbody.innerHTML = '';
             selVenda.innerHTML = '<option value="">Selecione o Produto</option>';
             dados.forEach(p => {
-                tbody.innerHTML += `<tr><td>${p.id}</td><td>${p.nome}</td><td>R$ ${p.preco}</td><td>${p.estoque}</td><td>${p.fornecedor_nome || p.fornecedor_id}</td><td><button class="btn-edit" onclick='editarProduto(${JSON.stringify(p)})'>Editar</button><button class="btn-del" onclick="deletar('/produtos/${p.id}', carregarProdutos)">Excluir</button></td></tr>`;
+                produtosCache.set(p.id, p);
+                tbody.innerHTML += `<tr><td>${p.id}</td><td>${p.nome}</td><td>R$ ${p.preco}</td><td>${p.estoque}</td><td>${p.fornecedor_nome || p.fornecedor_id}</td><td><button class="btn-edit" onclick="editarProduto(${p.id})">Editar</button><button class="btn-del" onclick="deletar('/produtos/${p.id}', carregarProdutos)">Excluir</button></td></tr>`;
                 selVenda.innerHTML += `<option value="${p.id}">${p.nome} (R$ ${p.preco})</option>`;
             });
         }
@@ -199,7 +210,9 @@
             });
             carregarProdutos();
         }
-        async function editarProduto(produto) {
+        async function editarProduto(id) {
+            const produto = produtosCache.get(id);
+            if (!produto) return;
             const nome = prompt("Nome do Produto:", produto.nome);
             if (nome === null) return;
             const preco = prompt("Preço:", produto.preco);
@@ -225,7 +238,8 @@
             const tbody = document.getElementById('tabela-vendas');
             tbody.innerHTML = '';
             dados.forEach(v => {
-                tbody.innerHTML += `<tr><td>${v.id}</td><td>${v.cliente_nome}</td><td>${v.produto_nome}</td><td>${v.quantidade}</td><td>R$ ${v.valor_total}</td><td><button class="btn-edit" onclick='editarVenda(${JSON.stringify(v)})'>Editar</button><button class="btn-del" onclick="deletar('/vendas/${v.id}', carregarVendas)">Excluir</button></td></tr>`;
+                vendasCache.set(v.id, v);
+                tbody.innerHTML += `<tr><td>${v.id}</td><td>${v.cliente_nome}</td><td>${v.produto_nome}</td><td>${v.quantidade}</td><td>R$ ${v.valor_total}</td><td><button class="btn-edit" onclick="editarVenda(${v.id})">Editar</button><button class="btn-del" onclick="deletar('/vendas/${v.id}', carregarVendas)">Excluir</button></td></tr>`;
             });
         }
         async function salvarVenda() {
@@ -241,7 +255,9 @@
             });
             carregarVendas();
         }
-        async function editarVenda(venda) {
+        async function editarVenda(id) {
+            const venda = vendasCache.get(id);
+            if (!venda) return;
             const clienteId = prompt("ID do Cliente:", venda.idCliente);
             if (clienteId === null) return;
             const produtoId = prompt("ID do Produto:", venda.idProduto);

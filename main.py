@@ -297,7 +297,7 @@ def atualizar_venda(id: int, venda: Venda):
         """UPDATE tdVendas
            SET idCliente=%s, idProduto=%s, quantidade=%s, valor=%s
            WHERE id=%s""",
-        (venda.idCliente, venda.idProduto, venda.quantidade, venda.valor, id))
+        (venda.idCliente, venda.idProduto, venda.Quantidade, venda.valor, id))
     db.commit()
     if cursor.rowcount == 0:
         cursor.close()

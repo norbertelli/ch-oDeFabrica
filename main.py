@@ -31,6 +31,7 @@ def get_db():
         database=os.getenv("DB_NAME", "NucleoDeDados"),
         user=os.getenv("DB_USER", "root"),
         password=os.getenv("DB_PASSWORD", ""),
+        ssl_disabled=True,
     )
 
 class Cliente(BaseModel):

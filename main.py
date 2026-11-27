@@ -74,7 +74,7 @@ class Venda(BaseModel):
 def listar_clientes(nome: Optional[str] = None, email: Optional[str] = None):
     db = get_db()
     cursor = db.cursor(dictionary=True)
-    sql = "SELECT * FROM tdClientes WHERE 1=1"
+    sql = "SELECT * FROM TdClientes WHERE 1=1"
     params = []
     if nome:
         sql += " AND nome LIKE %s"
@@ -93,7 +93,7 @@ def criar_cliente(cliente: Cliente):
     db = get_db()
     cursor = db.cursor()
     cursor.execute(
-        "INSERT INTO tdClientes (Documento,nome,Telefone,Email,Endereco,Estado) VALUES (%s, %s, %s, %s, %s, %s)",
+        "INSERT INTO TdClientes (Documento,nome,Telefone,Email,Endereco,Estado) VALUES (%s, %s, %s, %s, %s, %s)",
         (cliente.Documento, cliente.nome, cliente.Telefone, cliente.email, cliente.Endereco, cliente.Estado),
     )
     db.commit()
@@ -107,7 +107,7 @@ def atualizar_cliente(id: int, cliente: Cliente):
     db = get_db()  # use a mesma função de conexão que você já tem
     cursor = db.cursor()
     cursor.execute(
-        """UPDATE tdClientes
+        """UPDATE TdClientes
            SET Documento=%s, nome=%s, Telefone=%s, Email=%s, Endereco=%s, Estado=%s
            WHERE id=%s""",
         (cliente.Documento, cliente.nome, cliente.Telefone,
@@ -125,7 +125,7 @@ def atualizar_cliente(id: int, cliente: Cliente):
 def deletar_cliente(id: int):
     db = get_db()
     cursor = db.cursor()
-    cursor.execute("DELETE FROM tdClientes WHERE id=%s", (id,))
+    cursor.execute("DELETE FROM TdClientes WHERE id=%s", (id,))
     db.commit()
     cursor.close()
     db.close()
@@ -199,7 +199,7 @@ def listar_produtos(nome: Optional[str] = None, preco_max: Optional[float] = Non
     sql = """
         SELECT p.*, p.Descricao AS nome, p.IdFornecedor AS fornecedor_id,
                f.Nome AS fornecedor_nome
-        FROM Tdprodutos p
+        FROM tdProdutos p
         LEFT JOIN tdFornecedores f ON p.IdFornecedor = f.id
         WHERE 1=1
     """
@@ -222,7 +222,7 @@ def criar_produto(produto: Produto):
     cursor = db.cursor()
     codigo = produto.Codigo or produto.Descricao or ""
     cursor.execute(
-        "INSERT INTO Tdprodutos (idFornecedor,codigo,Descricao,Estoque,preco) VALUES (%s, %s, %s, %s, %s)",
+        "INSERT INTO tdProdutos (idFornecedor,codigo,Descricao,Estoque,preco) VALUES (%s, %s, %s, %s, %s)",
         (produto.Idfornecedor, codigo, produto.Descricao or codigo, produto.Estoque, produto.preco),
     )
     db.commit()
@@ -236,7 +236,7 @@ def atualizar_produto(id: int, produto: Produto):
     db = get_db()  # use a mesma função de conexão que você já tem
     cursor = db.cursor()
     cursor.execute(
-        """UPDATE Tdprodutos
+        """UPDATE tdProdutos
            SET idFornecedor=%s, Codigo=%s, Descricao=%s,Estoque=%s, Preco=%s
            WHERE id=%s""",
         (produto.Idfornecedor, produto.Codigo, produto.Descricao, produto.Estoque, produto.preco, id))
@@ -253,7 +253,7 @@ def atualizar_produto(id: int, produto: Produto):
 def deletar_produto(id: int):
     db = get_db()
     cursor = db.cursor()
-    cursor.execute("DELETE FROM Tdprodutos WHERE id=%s", (id,))
+    cursor.execute("DELETE FROM tdProdutos WHERE id=%s", (id,))
     db.commit()
     cursor.close()
     db.close()
@@ -268,8 +268,8 @@ def listar_vendas(cliente_id: Optional[int] = None):
         SELECT v.id, v.idCliente, v.idProduto, v.quantidade, v.valor AS valor_total,
                c.Nome AS cliente_nome, p.Codigo AS produto_nome
         FROM tdVendas v
-        INNER JOIN tdClientes c ON v.idCliente = c.id
-        INNER JOIN Tdprodutos p ON v.idProduto = p.id
+        INNER JOIN TdClientes c ON v.idCliente = c.id
+        INNER JOIN tdProdutos p ON v.idProduto = p.id
         WHERE 1=1
     """
     params = []

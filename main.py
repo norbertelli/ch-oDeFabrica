@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import AliasChoices, BaseModel, Field
@@ -25,12 +25,18 @@ def pagina_inicial():
     return FileResponse(Path(__file__).with_name("index.html"))
 
 def get_db():
+    password = os.getenv("DB_PASSWORD")
+    if not password:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure DB_PASSWORD no arquivo .env local. Não coloque a senha em .env.example.",
+        )
     return mysql.connector.connect(
         host=os.getenv("DB_HOST", "localhost"),
         port=int(os.getenv("DB_PORT", "3306")),
         database=os.getenv("DB_NAME", "NucleoDeDados"),
         user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD", ""),
+        password=password,
         ssl_disabled=True,
     )
 
